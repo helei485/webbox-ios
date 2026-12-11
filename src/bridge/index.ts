@@ -55,6 +55,13 @@ import {
 } from './biometric';
 import { compressImage, pickImage } from './images';
 import { ocr, ocrAvailable } from './ocr';
+import {
+  lanAvailable,
+  lanConnect,
+  lanDisconnect,
+  lanSend,
+  lanStatus,
+} from './lan';
 
 /** 前台收到本地通知时也显示横幅（App 在前台时默认不显示）。 */
 Notifications.setNotificationHandler({
@@ -83,6 +90,7 @@ interface NativeWebViewHandle {
  * shim-harness 里有同步断言）。启动后异步精修时追加：
  *   'biometric' —— 本机有面容/触控硬件时
  *   'ocr' —— C lane 的 WebBoxOCR 原生模块在时
+ *   'lanMirror' —— D 项的 WebBoxLanMirror 原生模块在时（局域网直连投屏）
  * 明确不列：'speed'（无可靠实现）、'media' / 'logs' / 'link' / 'topbar'
  * （站点与安卓版均无实际使用者，方法名保留、调用报 unsupported）。
  */
@@ -180,6 +188,7 @@ export function createBridgeHandlers(
       const next: string[] = [...WEBBOX_CAPS];
       if (bio) next.push('biometric');
       if (ocrOk) next.push('ocr');
+      if (lanAvailable()) next.push('lanMirror');
       if (next.length !== caps.length) {
         caps = next;
         pushCaps();
@@ -546,6 +555,14 @@ export function createBridgeHandlers(
         return compressImage(args);
       case 'ocr':
         return ocr(args);
+      case 'lanConnect':
+        return lanConnect(args, postToPage);
+      case 'lanSend':
+        return lanSend(args);
+      case 'lanDisconnect':
+        return lanDisconnect();
+      case 'lanStatus':
+        return lanStatus();
       case 'notify':
         return notifyImpl(args);
       case 'badge':

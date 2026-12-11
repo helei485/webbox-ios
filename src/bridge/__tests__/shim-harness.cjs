@@ -159,6 +159,7 @@ async function main() {
   check('caps 含 storage', WebBox.caps.includes('storage'));
   check('caps 含 key', WebBox.caps.includes('key'));
   check('caps 不含 ocr（初始）', !WebBox.caps.includes('ocr'));
+  check('caps 不含 lanMirror（初始）', !WebBox.caps.includes('lanMirror'));
   check('caps 不含 speed', !WebBox.caps.includes('speed'));
   check('caps 不含 media', !WebBox.caps.includes('media'));
   check('caps 不含 logs', !WebBox.caps.includes('logs'));
@@ -370,6 +371,38 @@ async function main() {
   check('重复执行 shim 不重建 WebBox', a.window.WebBox === first);
   a.window.WebBox.key = 'K-TEST';
   eq('key 属性可写可读', a.window.WebBox.key, 'K-TEST');
+
+  // 16. 局域网直连（D 项）：方法名透传 + 成功回填
+  const lanP = WebBox.lanConnect({
+    ip: '192.168.1.10',
+    port: 18771,
+    token: 'tok-test',
+  });
+  const lanCall = lastApiCall(a.posted);
+  eq('lanConnect 发 postMessage 方法名', lanCall.method, 'lanConnect');
+  eq('lanConnect 参数透传', lanCall.args, {
+    ip: '192.168.1.10',
+    port: 18771,
+    token: 'tok-test',
+  });
+  WebBox.__resolve(lanCall.id, { ok: true, transport: 'lan' });
+  eq('lanConnect 成功回填 transport', (await lanP).transport, 'lan');
+  const lanSendP = WebBox.lanSend({ type: 'command', action: 'stop' });
+  eq('lanSend 发 postMessage 方法名', lastApiCall(a.posted).method, 'lanSend');
+  WebBox.__resolve(lastApiCall(a.posted).id, { ok: true });
+  await lanSendP;
+  const lanStatusP = WebBox.lanStatus();
+  eq('lanStatus 发 postMessage 方法名', lastApiCall(a.posted).method, 'lanStatus');
+  WebBox.__resolve(lastApiCall(a.posted).id, {
+    ok: true,
+    available: true,
+    connected: true,
+  });
+  eq('lanStatus 回填 connected', (await lanStatusP).connected, true);
+  const lanDisP = WebBox.lanDisconnect();
+  eq('lanDisconnect 发 postMessage 方法名', lastApiCall(a.posted).method, 'lanDisconnect');
+  WebBox.__resolve(lastApiCall(a.posted).id, { ok: true });
+  await lanDisP;
 
   console.log('\nshim-harness: ' + pass + ' 通过，' + fail + ' 失败');
   if (fail > 0) {

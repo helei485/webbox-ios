@@ -25,7 +25,7 @@ var SHIM_SOURCE = `(function () {
   if (window.WebBox) return;
 
   var INITIAL_CAPS = ['notify', 'badge', 'haptic', 'vibrate', 'copy', 'share', 'toast', 'device', 'keepAwake', 'location', 'openExternal', 'openInApp', 'settings', 'reload', 'clearCache', 'storage', 'key', 'pickImage', 'compressImage', 'nav', 'lifecycle'];
-  var CONDITIONAL_CAPS = ['biometric', 'ocr'];
+  var CONDITIONAL_CAPS = ['biometric', 'ocr', 'lanMirror'];
   var STORAGE_KEY = '__webbox_caps';
   var pending = {};
   var nextId = 1;
@@ -182,6 +182,15 @@ var SHIM_SOURCE = `(function () {
       return callNative('compressImage', opts);
     },
     ocr: function (opts) { return callNative('ocr', opts || {}); },
+
+    /* 局域网直连投屏（cap 'lanMirror'，D 项）：HTTPS 页面不能直接 ws://
+       连局域网地址，由原生代连手机的局域网服务。连上后帧以 base64 回调
+       window.__webboxLanFrame，状态回调 window.__webboxLanState；
+       连不上 / 超时则 reject（错误码 lan-unavailable），调用方回落服务器中转。 */
+    lanConnect: function (opts) { return callNative('lanConnect', opts || {}); },
+    lanSend: function (opts) { return callNative('lanSend', opts || {}); },
+    lanDisconnect: function () { return callNative('lanDisconnect', {}); },
+    lanStatus: function () { return callNative('lanStatus', {}); },
 
     notify: function (opts) { return callNative('notify', asTextOpts(opts)); },
     badge: function (opts) { return callNative('badge', opts || {}); },
