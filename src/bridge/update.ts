@@ -99,6 +99,32 @@ export function compareVersionStrings(a: string, b: string): number {
   return 0;
 }
 
+/**
+ * 可靠的 build 号（供 currentVersion() 与 device() 共用）。
+ *
+ * 根因（2026-12-11 实测）：用户手机上 `Application.nativeBuildVersion`
+ * 返回的是版本号字符串 "1.1.0"，而不是 build 号 "2"——IPA 文件本身是对的
+ * （Info.plist CFBundleVersion=2 已逐字节核对），说明签名/安装环节改写了
+ * 运行时 Info.plist 的 CFBundleVersion。`isNewer` 里 parseInt("1.1.0")=1，
+ * 清单 build 2 > 1，于是每次启动都误判有新版、一直提示。
+ * 所以原生 build 必须先校验：只有纯数字才可信；否则回落到构建时从
+ * app.json 注入 extra.buildNumber 的值（JS 包不经过签名改写）。
+ * 两路都拿不到时返回 null——isNewer 遇到 null build 直接不提示，
+ * 宁可漏一次同版本 build 更新，也不要一直误提示。
+ */
+export function reliableBuild(): string | null {
+  const native = Application.nativeBuildVersion;
+  if (typeof native === 'string' && /^\d+$/.test(native.trim())) {
+    return native.trim();
+  }
+  const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, unknown>;
+  const fromConfig = extra.buildNumber;
+  if (typeof fromConfig === 'string' && /^\d+$/.test(fromConfig.trim())) {
+    return fromConfig.trim();
+  }
+  return null;
+}
+
 function currentVersion(): { version: string | null; build: string | null } {
   return {
     version:
@@ -106,7 +132,7 @@ function currentVersion(): { version: string | null; build: string | null } {
       (typeof Constants.expoConfig?.version === 'string'
         ? Constants.expoConfig.version
         : null),
-    build: Application.nativeBuildVersion ?? null,
+    build: reliableBuild(),
   };
 }
 
@@ -146,8 +172,11 @@ function isNewer(
   const cmp = compareVersionStrings(latest.version, cur.version);
   if (cmp > 0) return true;
   if (cmp < 0) return false;
-  // 版本号相同再比 build
+  // 版本号相同再比 build；build 必须是纯数字才可比——"1.1.0" 这种版本号
+  // 串进 build 是脏数据（见 reliableBuild），parseInt 会截出 1 导致误判，
+  // 此时宁可不提示（等版本号变化再提示），也不要一直误提示。
   if (latest.build === null || cur.build === null) return false;
+  if (!/^\d+$/.test(String(cur.build).trim())) return false;
   const curBuild = parseInt(cur.build, 10);
   return Number.isFinite(curBuild) && latest.build > curBuild;
 }

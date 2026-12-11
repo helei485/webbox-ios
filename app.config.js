@@ -42,5 +42,14 @@ module.exports = ({ config }) => ({
   extra: {
     ...(config.extra ?? {}),
     wbkKey: readWbkKey(),
+    // 构建时版本号（签名改写不了 JS 包里的值）：供 currentVersion()/device()
+    // 在原生 CFBundleVersion 被签名环节改写时回落使用。见 CHANGES-1.1.2.md。
+    // 2026-12-11 实测：用户手机上 nativeBuildVersion 返回 "1.1.0"
+    // （版本号串），而不是 build 号 "2"，导致每次启动都误提示更新。
+    buildNumber:
+      typeof config.ios?.buildNumber === 'string'
+        ? config.ios.buildNumber
+        : '',
+    version: typeof config.version === 'string' ? config.version : '',
   },
 });

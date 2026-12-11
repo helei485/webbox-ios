@@ -192,7 +192,7 @@ async function main() {
   check('caps 不含 link', !WebBox.caps.includes('link'));
   check('caps 不含 topbar', !WebBox.caps.includes('topbar'));
   eq('platform 为 ios', WebBox.platform, 'ios');
-  eq('version 为 1.1.1', WebBox.version, '1.1.1');
+  eq('version 为 1.1.2', WebBox.version, '1.1.2');
   eq('key 初始为空串（RN 注入前）', WebBox.key, '');
   check(
     '安装时上报门禁探测（gate=false）',

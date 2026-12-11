@@ -124,7 +124,7 @@ var SHIM_SOURCE = `(function () {
   var WebBox = {
     caps: capsList.slice(),
     platform: 'ios',
-    version: '1.1.1',
+    version: '1.1.2',
     key: '',
 
     __setCaps: function (list) {

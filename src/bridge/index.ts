@@ -62,7 +62,7 @@ import {
   lanSend,
   lanStatus,
 } from './lan';
-import { checkUpdate, startUpdate } from './update';
+import { checkUpdate, startUpdate, reliableBuild } from './update';
 
 /** 前台收到本地通知时也显示横幅（App 在前台时默认不显示）。 */
 Notifications.setNotificationHandler({
@@ -408,7 +408,10 @@ export function createBridgeHandlers(
         Application.nativeApplicationVersion ??
         Constants.expoConfig?.version ??
         null,
-      buildNumber: Application.nativeBuildVersion ?? null,
+      // build 号走 reliableBuild()：原生 CFBundleVersion 可能被签名环节改写
+      // 成版本号字符串（2026-12-11 实测返回 "1.1.0" 而不是 "2"），
+      // 直接读会在客户端弹窗里显示错误的 "build 1.1.0"。见 CHANGES-1.1.2.md。
+      buildNumber: reliableBuild(),
       bundleId: Application.applicationId ?? null,
       deviceId: await getDeviceId(),
     };
