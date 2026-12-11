@@ -1,0 +1,50 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+.env*
+!.env.example
+
+# WebBox 站点密钥（构建时注入，绝不进仓库）
+wbk.key
+
+# typescript
+*.tsbuildinfo
+
+# Native build outputs (ios/ 本身要进仓库：AppDelegate.swift 里有手写 URLCache 调优，
+# prebuild 重生成会丢掉它，所以只忽略构建产物与 Pods)
+ios/Pods/
+ios/build/
+ios/DerivedData/
+android/build/
+android/app/build/

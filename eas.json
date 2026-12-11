@@ -1,0 +1,1 @@
+{"build":{"preview":{"channel":"preview","distribution":"internal","ios":{"buildConfiguration":"Release","simulator":false}},"production":{"channel":"production","distribution":"store","ios":{"buildConfiguration":"Release"}}},"cli":{"appVersionSource":"local","version":">= 16.0.0"}}

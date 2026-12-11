@@ -1,0 +1,60 @@
+# WebBox iOS — 未签名 Release IPA（Codemagic）
+# 用途：编出未签名的 .ipa，用户自己用 AltStore / Sideloadly 签名安装。
+# Bundle ID：com.webbox.ios（不改）。不做任何签名，不需要 Apple 凭证。
+# WBK_KEY：不要写进本文件。在 Codemagic 网页端「Environment variables」里
+# 新建一个 Secure 变量名叫 WBK_KEY，值贴站点密钥（只用于本次构建）。
+# 构建时 app.config.js 会从环境变量读它并注入 extra.wbkKey。
+workflows:
+  webbox-ios-unsigned:
+    name: WebBox iOS (unsigned Release IPA)
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      node: 22.11.0
+      xcode: latest
+      cocoapods: default
+      vars:
+        XCODE_WORKSPACE: "WebBox.xcworkspace"
+        XCODE_SCHEME: "WebBox"
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+      - name: Install CocoaPods dependencies
+        script: |
+          cd ios && pod install
+      - name: Build iOS Release without code signing
+        script: |
+          set -e
+          xcodebuild \
+            -workspace "$CM_BUILD_DIR/ios/$XCODE_WORKSPACE" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package unsigned IPA
+        script: |
+          set -e
+          APP_PATH=$(find "$HOME/Library/Developer/Xcode/DerivedData" -path "*Build/Products/Release-iphoneos/WebBox.app" -type d | head -n 1)
+          echo "Found app: $APP_PATH"
+          test -n "$APP_PATH" || { echo "WebBox.app not found"; exit 1; }
+          # 确认未签名（包里不应有 _CodeSignature）
+          if [ -e "$APP_PATH/_CodeSignature" ]; then echo "ERROR: app is signed, aborting"; exit 1; fi
+          # 确认 Bundle ID
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist")
+          echo "Bundle ID: $BUNDLE_ID"
+          test "$BUNDLE_ID" = "com.webbox.ios" || { echo "ERROR: unexpected bundle id $BUNDLE_ID"; exit 1; }
+          rm -rf "$CM_BUILD_DIR/WebBox-unsigned"
+          mkdir -p "$CM_BUILD_DIR/WebBox-unsigned/Payload"
+          cp -R "$APP_PATH" "$CM_BUILD_DIR/WebBox-unsigned/Payload/WebBox.app"
+          cd "$CM_BUILD_DIR/WebBox-unsigned"
+          zip -r -y "$CM_BUILD_DIR/WebBox-unsigned.ipa" Payload
+          ls -lh "$CM_BUILD_DIR/WebBox-unsigned.ipa"
+          unzip -l "$CM_BUILD_DIR/WebBox-unsigned.ipa" | head -20
+    artifacts:
+      - WebBox-unsigned.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      email:
+        recipients:
+          - heleiy698@gmail.com

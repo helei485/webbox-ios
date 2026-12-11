@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "icon": "./assets/icon.png",
+    "ios": {
+      "buildNumber": "1",
+      "bundleIdentifier": "com.webbox.ios",
+      "infoPlist": {
+        "NSCameraUsageDescription": "拍摄销售表截图，用于本地识别录入",
+        "NSFaceIDUsageDescription": "验证身份后进入网站后台等受保护区域",
+        "NSLocationWhenInUseUsageDescription": "在使用位置相关功能时获取当前位置，仅在使用期间有效",
+        "NSMicrophoneUsageDescription": "在使用语音输入等功能时使用麦克风",
+        "NSPhotoLibraryUsageDescription": "选择销售表截图，用于本地识别录入"
+      },
+      "supportsTablet": true
+    },
+    "name": "WebBox",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-sharing",
+      "expo-secure-store"
+    ],
+    "scheme": "webbox",
+    "slug": "webbox",
+    "userInterfaceStyle": "light",
+    "version": "1.0.0",
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "wbkKey": "",
+      "eas": {
+        "projectId": "da76b4c2-81a9-47f0-a88a-25225d9eff1f"
+      }
+    },
+    "owner": "helei564"
+  }
+}
