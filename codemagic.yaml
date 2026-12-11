@@ -2,7 +2,8 @@
 # 用途：编出未签名的 .ipa，用户自己用 AltStore / Sideloadly 签名安装。
 # Bundle ID：com.webbox.ios（不改）。不做任何签名，不需要 Apple 凭证。
 # WBK_KEY：不要写进本文件。在 Codemagic 网页端「Environment variables」里
-# 新建一个 Secure 变量名叫 WBK_KEY，值贴站点密钥（只用于本次构建）。
+# 新建一个 Secure 变量名叫 WBK_KEY，值贴站点密钥（只用于本次构建），
+# 放在名为 webbox 的变量分组里；下面 environment.groups 已引用该分组，
 # 构建时 app.config.js 会从环境变量读它并注入 extra.wbkKey。
 workflows:
   webbox-ios-unsigned:
@@ -13,6 +14,8 @@ workflows:
       node: 22.11.0
       xcode: latest
       cocoapods: default
+      groups:
+        - webbox
       vars:
         XCODE_WORKSPACE: "WebBox.xcworkspace"
         XCODE_SCHEME: "WebBox"
