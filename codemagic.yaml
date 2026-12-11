@@ -47,6 +47,14 @@ workflows:
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist")
           echo "Bundle ID: $BUNDLE_ID"
           test "$BUNDLE_ID" = "com.webbox.ios" || { echo "ERROR: unexpected bundle id $BUNDLE_ID"; exit 1; }
+          # 确认版本号与 app.json 一致（防止 Info.plist 忘升版导致在线更新死循环）
+          APP_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist")
+          APP_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist")
+          EXPECTED_VERSION=$(node -e "console.log(require(process.env.CM_BUILD_DIR + '/app.json').expo.version)")
+          EXPECTED_BUILD=$(node -e "console.log(require(process.env.CM_BUILD_DIR + '/app.json').expo.ios.buildNumber)")
+          echo "App version: $APP_VERSION ($APP_BUILD), expected: $EXPECTED_VERSION ($EXPECTED_BUILD)"
+          test "$APP_VERSION" = "$EXPECTED_VERSION" || { echo "ERROR: version mismatch $APP_VERSION != $EXPECTED_VERSION"; exit 1; }
+          test "$APP_BUILD" = "$EXPECTED_BUILD" || { echo "ERROR: build mismatch $APP_BUILD != $EXPECTED_BUILD"; exit 1; }
           rm -rf "$CM_BUILD_DIR/WebBox-unsigned"
           mkdir -p "$CM_BUILD_DIR/WebBox-unsigned/Payload"
           cp -R "$APP_PATH" "$CM_BUILD_DIR/WebBox-unsigned/Payload/WebBox.app"
