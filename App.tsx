@@ -187,10 +187,19 @@ function Shell() {
           typeof res.label === 'string' && res.label ? res.label : '';
         const notes =
           typeof res.notes === 'string' ? res.notes : '';
+        const curVer =
+          typeof res.currentVersion === 'string' ? res.currentVersion : '';
+        const curBuild =
+          typeof res.currentBuild === 'string' ? res.currentBuild : '';
         setUpdateVersionLabel(latest);
         Alert.alert(
           '发现新版本' + (latest ? ' ' + latest : '') + (label ? '（' + label + '）' : ''),
-          (notes ? notes + '\n\n' : '') +
+          // 把当前版本写进提示：用户一眼就能看到自己装的是旧版、
+          // 为什么会提示（2026-12-11：装 1.0.0 的用户以为自己已是最新版）。
+          (curVer
+            ? '当前版本 ' + curVer + (curBuild ? '（build ' + curBuild + '）' : '') + '\n\n'
+            : '') +
+            (notes ? notes + '\n\n' : '') +
             '未签名 IPA：下载后需用 AltStore / Sideloadly + 免费 Apple ID 签名安装，有效期 7 天。',
           [
             { text: '稍后', style: 'cancel' },
@@ -352,7 +361,7 @@ function Shell() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
       <WebView
         ref={(el) => {

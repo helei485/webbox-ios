@@ -192,7 +192,7 @@ async function main() {
   check('caps 不含 link', !WebBox.caps.includes('link'));
   check('caps 不含 topbar', !WebBox.caps.includes('topbar'));
   eq('platform 为 ios', WebBox.platform, 'ios');
-  eq('version 为 1.1.0', WebBox.version, '1.1.0');
+  eq('version 为 1.1.1', WebBox.version, '1.1.1');
   eq('key 初始为空串（RN 注入前）', WebBox.key, '');
   check(
     '安装时上报门禁探测（gate=false）',
@@ -437,8 +437,8 @@ async function main() {
   WebBox.__resolve(updCall.id, {
     ok: true,
     updateAvailable: false,
-    currentVersion: '1.1.0',
-    latestVersion: '1.1.0',
+    currentVersion: '1.1.1',
+    latestVersion: '1.1.1',
     downloadStatus: 'idle',
     downloadProgress: 0,
   });
@@ -466,6 +466,9 @@ async function main() {
     eq("compareVersionStrings('1.0','1.0.0') 为 0", cmp('1.0', '1.0.0'), 0);
     eq("compareVersionStrings('2.0.0','1.9.9') 为 1", cmp('2.0.0', '1.9.9'), 1);
     eq("compareVersionStrings('1.0.0','1.0.1') 为 -1", cmp('1.0.0', '1.0.1'), -1);
+    eq("compareVersionStrings('v1.1.0','1.1.0') 为 0（v 前缀不影响）", cmp('v1.1.0', '1.1.0'), 0);
+    eq("compareVersionStrings('V1.1.1','1.1.0') 为 1", cmp('V1.1.1', '1.1.0'), 1);
+    eq("compareVersionStrings(' 1.1.0 ','1.1.0') 为 0（空白不影响）", cmp(' 1.1.0 ', '1.1.0'), 0);
   }
 
   console.log('\nshim-harness: ' + pass + ' 通过，' + fail + ' 失败');

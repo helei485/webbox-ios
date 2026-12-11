@@ -83,8 +83,10 @@ let dlState: DownloadState = {
  * 在 node 里直接测；签名必须保持单行。
  */
 export function compareVersionStrings(a: string, b: string): number {
-  const pa = String(a || '').split('.');
-  const pb = String(b || '').split('.');
+  // 先去首尾空白与可选的 v/V 前缀：清单里万一写成 "v1.1.0"，parseInt('v1')
+  // 会是 NaN（当 0），"v1.1.0" 会被误判成比 "1.1.0" 更旧、永不提示。
+  const pa = String(a || '').trim().replace(/^[vV]/, '').split('.');
+  const pb = String(b || '').trim().replace(/^[vV]/, '').split('.');
   const len = Math.max(pa.length, pb.length);
   for (let i = 0; i < len; i++) {
     const na = parseInt(pa[i] || '0', 10);
