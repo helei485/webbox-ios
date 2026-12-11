@@ -24,7 +24,7 @@ var SHIM_SOURCE = `(function () {
   'use strict';
   if (window.WebBox) return;
 
-  var INITIAL_CAPS = ['notify', 'badge', 'haptic', 'vibrate', 'copy', 'share', 'toast', 'device', 'keepAwake', 'location', 'openExternal', 'openInApp', 'settings', 'reload', 'clearCache', 'storage', 'key', 'pickImage', 'compressImage', 'nav', 'lifecycle'];
+  var INITIAL_CAPS = ['notify', 'badge', 'haptic', 'vibrate', 'copy', 'share', 'toast', 'device', 'keepAwake', 'location', 'openExternal', 'openInApp', 'settings', 'reload', 'clearCache', 'storage', 'key', 'pickImage', 'compressImage', 'nav', 'lifecycle', 'update'];
   var CONDITIONAL_CAPS = ['biometric', 'ocr', 'lanMirror'];
   var STORAGE_KEY = '__webbox_caps';
   var pending = {};
@@ -124,7 +124,7 @@ var SHIM_SOURCE = `(function () {
   var WebBox = {
     caps: capsList.slice(),
     platform: 'ios',
-    version: '1.0.0',
+    version: '1.1.0',
     key: '',
 
     __setCaps: function (list) {
@@ -191,6 +191,12 @@ var SHIM_SOURCE = `(function () {
     lanSend: function (opts) { return callNative('lanSend', opts || {}); },
     lanDisconnect: function () { return callNative('lanDisconnect', {}); },
     lanStatus: function () { return callNative('lanStatus', {}); },
+
+    /* 在线更新（cap 'update'）：checkUpdate 拉清单比对并返回下载状态；
+       startUpdate 立即返回、后台下载，进度靠反复调 checkUpdate 轮询；
+       下载完再调一次 startUpdate 弹出保存/分享（系统分享单）。 */
+    checkUpdate: function () { return callNative('checkUpdate', {}); },
+    startUpdate: function () { return callNative('startUpdate', {}); },
 
     notify: function (opts) { return callNative('notify', asTextOpts(opts)); },
     badge: function (opts) { return callNative('badge', opts || {}); },

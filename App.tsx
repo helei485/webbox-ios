@@ -24,6 +24,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   StyleSheet,
   Text,
@@ -62,12 +63,17 @@ function Shell() {
   const probeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTapRef = useRef(0);
   const seedRetryDoneRef = useRef(false);
+  const updateCheckedRef = useRef(false);
+  const updatePollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const appStateRef = useRef<AppStateStatus>(
     (AppState.currentState as AppStateStatus | null) ?? 'active',
   );
 
   const [phase, setPhase] = useState<Phase>('booting');
   const [sourceUri, setSourceUri] = useState(SITE_URL);
+  /** null = 不显示下载浮层；数字 0–1 = 正在下载新版本（进度）。 */
+  const [updateProgress, setUpdateProgress] = useState<number | null>(null);
+  const [updateVersionLabel, setUpdateVersionLabel] = useState('');
   const wbkKey = getWbkKey();
 
   /** 重载当前页；needRestore 时在 load 完成后回到重载前的滚动位置。 */
@@ -110,6 +116,100 @@ function Shell() {
       cancelled = true;
     };
   }, [wbkKey]);
+
+  // ---- 在线更新：启动后检查一次（E 项；失败静默，不打扰用户） ----
+  const rec = useCallback(
+    (v: unknown): Record<string, unknown> =>
+      v && typeof v === 'object' ? (v as Record<string, unknown>) : {},
+    [],
+  );
+
+  const stopUpdatePoll = useCallback(() => {
+    if (updatePollRef.current) {
+      clearInterval(updatePollRef.current);
+      updatePollRef.current = null;
+    }
+  }, []);
+
+  const startAppUpdate = useCallback(async () => {
+    try {
+      const res = rec(await bridgeRef.current.startUpdate());
+      if (res.updateAvailable === false) return;
+      setUpdateProgress(0);
+      stopUpdatePoll();
+      updatePollRef.current = setInterval(() => {
+        void (async () => {
+          try {
+            const st = rec(await bridgeRef.current.checkUpdate());
+            const status = st.downloadStatus as string | undefined;
+            if (status === 'downloading') {
+              setUpdateProgress(
+                typeof st.downloadProgress === 'number'
+                  ? st.downloadProgress
+                  : 0,
+              );
+            } else {
+              stopUpdatePoll();
+              setUpdateProgress(null);
+              if (status === 'downloaded') {
+                // 再调一次 startUpdate：弹出保存/分享（系统分享单）。
+                await bridgeRef.current.startUpdate();
+              } else if (status === 'error') {
+                Alert.alert(
+                  '下载失败',
+                  '安装包下载失败，请稍后重试。',
+                );
+              }
+            }
+          } catch {
+            stopUpdatePoll();
+            setUpdateProgress(null);
+          }
+        })();
+      }, 500);
+    } catch (e) {
+      stopUpdatePoll();
+      setUpdateProgress(null);
+      Alert.alert('更新失败', String((e as Error)?.message ?? e));
+    }
+  }, [rec, stopUpdatePoll]);
+
+  useEffect(() => {
+    if (phase !== 'ready' || updateCheckedRef.current) return;
+    updateCheckedRef.current = true;
+    void (async () => {
+      try {
+        const res = rec(await bridgeRef.current.checkUpdate());
+        if (res.updateAvailable !== true) return;
+        const latest =
+          typeof res.latestVersion === 'string' ? res.latestVersion : '';
+        const label =
+          typeof res.label === 'string' && res.label ? res.label : '';
+        const notes =
+          typeof res.notes === 'string' ? res.notes : '';
+        setUpdateVersionLabel(latest);
+        Alert.alert(
+          '发现新版本' + (latest ? ' ' + latest : '') + (label ? '（' + label + '）' : ''),
+          (notes ? notes + '\n\n' : '') +
+            '未签名 IPA：下载后需用 AltStore / Sideloadly + 免费 Apple ID 签名安装，有效期 7 天。',
+          [
+            { text: '稍后', style: 'cancel' },
+            { text: '立即更新', onPress: () => void startAppUpdate() },
+          ],
+        );
+      } catch {
+        // 检查失败（没网/清单异常）就静默，下次启动再查。
+      }
+    })();
+  }, [phase, rec, startAppUpdate]);
+
+  // 卸载时停掉更新轮询。
+  useEffect(
+    () => () => {
+      if (updatePollRef.current) clearInterval(updatePollRef.current);
+    },
+    [],
+  );
 
   // ---- 回前台探活 ----
   const probeOnForeground = useCallback(() => {
@@ -291,6 +391,25 @@ function Shell() {
         style={[styles.topZone, { height: Math.max(insets.top, 20) }]}
         onTouchStart={handleTopZoneTap}
       />
+      {/* 在线更新下载进度浮层 */}
+      {updateProgress !== null && (
+        <View style={styles.updateOverlay}>
+          <Text style={styles.updateTitle}>
+            正在下载新版本{updateVersionLabel ? ' ' + updateVersionLabel : ''}…
+          </Text>
+          <View style={styles.updateBar}>
+            <View
+              style={[
+                styles.updateBarFill,
+                { width: `${Math.round(updateProgress * 100)}%` },
+              ]}
+            />
+          </View>
+          <Text style={styles.updatePct}>
+            {Math.round(updateProgress * 100)}%
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -338,4 +457,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: { color: '#ffffff', fontSize: 16, fontWeight: '600' },
+  updateOverlay: {
+    position: 'absolute',
+    left: 24,
+    right: 24,
+    bottom: 32,
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    shadowColor: '#0f172a',
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  updateTitle: { fontSize: 15, fontWeight: '600', color: '#0f172a' },
+  updateBar: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#e2e8f0',
+    marginTop: 10,
+    overflow: 'hidden',
+  },
+  updateBarFill: { height: 6, borderRadius: 3, backgroundColor: '#2563eb' },
+  updatePct: { fontSize: 13, color: '#64748b', marginTop: 8 },
 });

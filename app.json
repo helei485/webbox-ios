@@ -11,7 +11,7 @@
     },
     "icon": "./assets/icon.png",
     "ios": {
-      "buildNumber": "1",
+      "buildNumber": "2",
       "bundleIdentifier": "com.webbox.ios",
       "infoPlist": {
         "NSCameraUsageDescription": "拍摄销售表截图，用于本地识别录入",
@@ -31,7 +31,7 @@
     "scheme": "webbox",
     "slug": "webbox",
     "userInterfaceStyle": "light",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "web": {
       "favicon": "./assets/favicon.png"
     },

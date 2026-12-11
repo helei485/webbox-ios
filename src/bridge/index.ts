@@ -62,6 +62,7 @@ import {
   lanSend,
   lanStatus,
 } from './lan';
+import { checkUpdate, startUpdate } from './update';
 
 /** 前台收到本地通知时也显示横幅（App 在前台时默认不显示）。 */
 Notifications.setNotificationHandler({
@@ -116,12 +117,16 @@ export const WEBBOX_CAPS = [
   'compressImage',
   'nav',
   'lifecycle',
+  'update',
 ] as const;
 
 export interface BridgeHandlers {
   onMessage(event: WebViewMessageEvent): void;
   injectShim(): string;
   dispatchForeground(): void;
+  /** 供 App.tsx 启动检查直接调（不走 WebView，与页面调桥同逻辑）。 */
+  checkUpdate(): Promise<unknown>;
+  startUpdate(): Promise<unknown>;
 }
 
 const STORAGE_TIMEOUT_MS = 5000;
@@ -563,6 +568,10 @@ export function createBridgeHandlers(
         return lanDisconnect();
       case 'lanStatus':
         return lanStatus();
+      case 'checkUpdate':
+        return checkUpdate();
+      case 'startUpdate':
+        return startUpdate();
       case 'notify':
         return notifyImpl(args);
       case 'badge':
@@ -690,6 +699,14 @@ export function createBridgeHandlers(
       postToPage(
         `(function(){if(window.WebBox&&window.WebBox.__foreground){window.WebBox.__foreground();}else{window.dispatchEvent(new Event('webbox:foreground'));}})();true;`,
       );
+    },
+
+    checkUpdate(): Promise<unknown> {
+      return checkUpdate();
+    },
+
+    startUpdate(): Promise<unknown> {
+      return startUpdate();
     },
   };
 }

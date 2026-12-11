@@ -134,6 +134,31 @@ function parseCapsList(source, pattern) {
   return names;
 }
 
+/**
+ * 从 TS 源码里抽取一个纯函数（签名单行、函数体只用纯 JS 语法），
+ * 去掉类型注解后返回可在 node vm 里执行的 JS 函数源码。
+ * 约定：被抽函数体内不得出现花括号字符串字面量。
+ */
+function extractPureFunction(src, name) {
+  const marker = 'export function ' + name;
+  const start = src.indexOf(marker);
+  if (start === -1) return null;
+  const brace = src.indexOf('{', start);
+  if (brace === -1) return null;
+  let depth = 0;
+  let i = brace;
+  for (; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) break;
+    }
+  }
+  if (depth !== 0) return null;
+  return 'function ' + name + '(a, b) ' + src.slice(brace, i + 1);
+}
+
 async function main() {
   // 0. shim 与 index.ts 的 caps 同步（两处必须一致，否则站点判断会漂移）
   const indexTs = fs.readFileSync(
@@ -158,6 +183,7 @@ async function main() {
   check('caps 含 lifecycle', WebBox.caps.includes('lifecycle'));
   check('caps 含 storage', WebBox.caps.includes('storage'));
   check('caps 含 key', WebBox.caps.includes('key'));
+  check('caps 含 update', WebBox.caps.includes('update'));
   check('caps 不含 ocr（初始）', !WebBox.caps.includes('ocr'));
   check('caps 不含 lanMirror（初始）', !WebBox.caps.includes('lanMirror'));
   check('caps 不含 speed', !WebBox.caps.includes('speed'));
@@ -166,7 +192,7 @@ async function main() {
   check('caps 不含 link', !WebBox.caps.includes('link'));
   check('caps 不含 topbar', !WebBox.caps.includes('topbar'));
   eq('platform 为 ios', WebBox.platform, 'ios');
-  eq('version 为 1.0.0', WebBox.version, '1.0.0');
+  eq('version 为 1.1.0', WebBox.version, '1.1.0');
   eq('key 初始为空串（RN 注入前）', WebBox.key, '');
   check(
     '安装时上报门禁探测（gate=false）',
@@ -403,6 +429,44 @@ async function main() {
   eq('lanDisconnect 发 postMessage 方法名', lastApiCall(a.posted).method, 'lanDisconnect');
   WebBox.__resolve(lastApiCall(a.posted).id, { ok: true });
   await lanDisP;
+
+  // 17. 在线更新（E 项）：方法名透传 + 成功回填
+  const updP = WebBox.checkUpdate();
+  const updCall = lastApiCall(a.posted);
+  eq('checkUpdate 发 postMessage 方法名', updCall.method, 'checkUpdate');
+  WebBox.__resolve(updCall.id, {
+    ok: true,
+    updateAvailable: false,
+    currentVersion: '1.1.0',
+    latestVersion: '1.1.0',
+    downloadStatus: 'idle',
+    downloadProgress: 0,
+  });
+  eq('checkUpdate 回填 updateAvailable', (await updP).updateAvailable, false);
+  const startP = WebBox.startUpdate();
+  const startCall = lastApiCall(a.posted);
+  eq('startUpdate 发 postMessage 方法名', startCall.method, 'startUpdate');
+  WebBox.__resolve(startCall.id, { ok: true, started: true });
+  eq('startUpdate 回填 started', (await startP).started, true);
+
+  // 18. compareVersionStrings 纯逻辑（从 src/bridge/update.ts 抽取后在 node 里测）
+  const updateTs = fs.readFileSync(
+    path.join(ROOT, 'src', 'bridge', 'update.ts'),
+    'utf8',
+  );
+  const fnSrc = extractPureFunction(updateTs, 'compareVersionStrings');
+  check('compareVersionStrings 能从 update.ts 抽取', typeof fnSrc === 'string' && fnSrc.length > 0);
+  if (fnSrc) {
+    const fnCtx = vm.createContext({});
+    const cmp = vm.runInContext(fnSrc + '\ncompareVersionStrings;', fnCtx);
+    eq("compareVersionStrings('1.0.0','1.1.0') 为 -1", cmp('1.0.0', '1.1.0'), -1);
+    eq("compareVersionStrings('1.1.0','1.0.0') 为 1", cmp('1.1.0', '1.0.0'), 1);
+    eq("compareVersionStrings('1.1.0','1.1.0') 为 0", cmp('1.1.0', '1.1.0'), 0);
+    eq("compareVersionStrings('1.0.10','1.0.9') 为 1（按数字比）", cmp('1.0.10', '1.0.9'), 1);
+    eq("compareVersionStrings('1.0','1.0.0') 为 0", cmp('1.0', '1.0.0'), 0);
+    eq("compareVersionStrings('2.0.0','1.9.9') 为 1", cmp('2.0.0', '1.9.9'), 1);
+    eq("compareVersionStrings('1.0.0','1.0.1') 为 -1", cmp('1.0.0', '1.0.1'), -1);
+  }
 
   console.log('\nshim-harness: ' + pass + ' 通过，' + fail + ' 失败');
   if (fail > 0) {
